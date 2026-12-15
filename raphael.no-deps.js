@@ -3412,6 +3412,27 @@ return /******/ (function(modules) { // webpackBootstrap
 	        !draggable.length && R.unmousemove(dragMove).unmouseup(dragUp).untouchcancel(dragUp);
 	        drag = [];
 	    };
+	    // Paper.clear() and Paper.remove() take the paper's nodes out of the DOM but don't call each
+	    // element's remove(), so its elements keep their node and removed stays false, and the checks
+	    // in dragMove/dragUp miss them. Forget those elements' drags: a drag in progress must not call
+	    // move/end handlers on a torn-down paper (TuvaLabs/data-exploration#3665), and `draggable`
+	    // and eve must not keep the handlers (and whatever they close over) after every teardown.
+	    function forgetPaperDrags() {
+	        var paper = this; // eve calls the listener with the paper as `this`
+	        drag = drag.filter(function (dragi) {
+	            return dragi.el.paper != paper;
+	        });
+	        draggable = draggable.filter(function (entry) {
+	            if (entry.el.paper != paper) {
+	                return true;
+	            }
+	            eve.unbind("raphael.drag.*." + entry.el.id);
+	            return false;
+	        });
+	        !draggable.length && R.unmousemove(dragMove).unmouseup(dragUp).untouchcancel(dragUp);
+	    }
+	    eve.on("raphael.clear", forgetPaperDrags);
+	    eve.on("raphael.remove", forgetPaperDrags);
 	    /*\
 	     * Paper.circle
 	     [ method ]
